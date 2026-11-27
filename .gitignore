@@ -1,0 +1,12 @@
+# Deployment output
+function.zip
+deployment-info.txt
+frontend/config.js
+
+# Node
+node_modules/
+npm-debug.log
+
+# Editor and OS noise
+.DS_Store
+*.swp
