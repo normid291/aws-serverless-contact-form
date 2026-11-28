@@ -7,6 +7,12 @@ out through SES.
 Built as Project 3 of an AWS engineering series, where the brief was a
 serverless contact form that emails a support inbox.
 
+![The contact form as served from the site bucket](docs/screenshots/contact-form.png)
+
+The screenshot is from a live deployment on 28 November 2026, served at
+<http://aws-serverless-contact-form-390866253808.s3-website.eu-west-2.amazonaws.com>.
+That address is temporary and stops working when the stack is torn down.
+
 ## What it does
 
 A visitor fills in name, email and message. The browser posts JSON to API
@@ -244,3 +250,33 @@ The script reads `deployment-info.txt`, asks you to type the function name,
 then removes the API, the function, its log group and the bucket with every
 object in it. The role is left alone unless you ask for it, since it may be
 shared with other functions.
+
+### Deployment record
+
+The run this repository documents, all of it read back from the account:
+
+| Item | Value |
+|---|---|
+| Region | `eu-west-2` |
+| Function | `ContactFormHandler`, `nodejs22.x`, 256 MB, 30 second timeout |
+| API | REST API `iiygho2p6f`, stage `prod`, throttled to 5 requests a second with burst 10 |
+| Endpoint | `https://iiygho2p6f.execute-api.eu-west-2.amazonaws.com/prod/contact` |
+| Site | `aws-serverless-contact-form-390866253808`, static website hosting, public read on objects |
+| SES | Sandbox, one verified identity used as both sender and recipient |
+| Logs | Only `messageId` and `messageLength`, no names, addresses or message text |
+| Teardown | Not yet run |
+
+Checks against the live endpoint:
+
+| Request | Result |
+|---|---|
+| `OPTIONS /contact` | `204` with the three CORS headers |
+| Invalid email | `400`, `email must be a valid address` |
+| Missing fields | `400`, both missing fields named |
+| Malformed JSON | `400`, `Request body must be valid JSON.` |
+| Valid submission | `200`, `success: true`, SES `MessageId` returned |
+
+One bug only showed up against real SES: the SDK returns `MessageId`, not
+`messageId`, so the first live send logged `messageId: undefined` and the
+response omitted it. The tests had a fake returning the wrong casing, so they
+passed. Fixed, redeployed and rechecked, and the fake now uses the real casing.

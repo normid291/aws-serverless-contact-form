@@ -180,13 +180,15 @@ function createHandler({ ses, sender, recipient, now } = {}) {
 
     try {
       const result = await ses.sendEmail(params);
+      // The SDK v3 returns MessageId, not messageId.
+      const messageId = result && (result.MessageId || result.messageId);
       // Log only metadata. The name, address and message are personal data and
       // do not belong in CloudWatch Logs.
-      console.log("message sent", { messageId: result && result.messageId, messageLength: values.message.length });
+      console.log("message sent", { messageId, messageLength: values.message.length });
       return response(200, {
         success: true,
         message: "Message received. Thank you.",
-        messageId: result && result.messageId,
+        messageId,
       });
     } catch (error) {
       // Log the failure class, never the payload.

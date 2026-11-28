@@ -16,7 +16,7 @@ const SENDER = "sender@example.com";
 const RECIPIENT = "inbox@example.com";
 const FIXED_TIME = new Date("2026-11-27T10:00:00Z");
 
-function fakeSes(result = { messageId: "test-message-id" }) {
+function fakeSes(result = { MessageId: "test-message-id" }) {
   const calls = [];
   return {
     calls,
@@ -82,7 +82,9 @@ test("accepts a valid submission and sends one email", async () => {
   const res = await makeHandler(ses)(event({ name: "Ada Lovelace", email: "ada@example.com", message: "First program." }));
 
   assert.equal(res.statusCode, 200);
-  assert.equal(JSON.parse(res.body).success, true);
+  const payload = JSON.parse(res.body);
+  assert.equal(payload.success, true);
+  assert.equal(payload.messageId, "test-message-id");
   assert.equal(ses.calls.length, 1);
 
   const params = ses.calls[0];
