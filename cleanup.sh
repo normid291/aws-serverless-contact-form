@@ -44,24 +44,55 @@ echo
 read -r -p "Type the function name to confirm: " ANSWER
 [ "$ANSWER" = "$FUNCTION_NAME" ] || { echo "Aborted."; exit 1; }
 
+FAILED=0
+
 echo "Deleting the API"
-aws apigateway delete-rest-api --region "$REGION" --rest-api-id "$API_ID" 2>/dev/null \
-  && echo "  API deleted" || echo "  API already gone"
+aws apigateway delete-rest-api --region "$REGION" --rest-api-id "$API_ID" >/dev/null 2>&1 || true
+if aws apigateway get-rest-api --region "$REGION" --rest-api-id "$API_ID" >/dev/null 2>&1; then
+  echo "  API still exists" >&2
+  FAILED=1
+else
+  echo "  API deleted"
+fi
 
 echo "Deleting the function"
-aws lambda delete-function --region "$REGION" --function-name "$FUNCTION_NAME" 2>/dev/null \
-  && echo "  function deleted" || echo "  function already gone"
+aws lambda delete-function --region "$REGION" --function-name "$FUNCTION_NAME" >/dev/null 2>&1 || true
+if aws lambda get-function --region "$REGION" --function-name "$FUNCTION_NAME" >/dev/null 2>&1; then
+  echo "  function still exists" >&2
+  FAILED=1
+else
+  echo "  function deleted"
+fi
 
 echo "Deleting the log group"
-aws logs delete-log-group --region "$REGION" --log-group-name "/aws/lambda/$FUNCTION_NAME" 2>/dev/null \
-  && echo "  log group deleted" || echo "  no log group"
+aws logs delete-log-group --region "$REGION" --log-group-name "/aws/lambda/$FUNCTION_NAME" >/dev/null 2>&1 || true
+if aws logs describe-log-groups --region "$REGION" \
+  --log-group-name-prefix "/aws/lambda/$FUNCTION_NAME" \
+  --query 'length(logGroups)' --output text 2>/dev/null | grep -q '^[1-9]'; then
+  echo "  log group still exists" >&2
+  FAILED=1
+else
+  echo "  log group deleted"
+fi
 
 if [ -n "$BUCKET" ] && [ "$BUCKET" != "not published" ]; then
-  echo "Emptying the bucket"
-  aws s3 rm "s3://$BUCKET" --recursive --only-show-errors >/dev/null 2>&1 || true
-  echo "Deleting the bucket"
-  aws s3 rb "s3://$BUCKET" --force --only-show-errors >/dev/null 2>&1 \
-    && echo "  bucket deleted" || echo "  bucket already gone"
+  if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
+    echo "Emptying the bucket"
+    aws s3 rm "s3://$BUCKET" --recursive --only-show-errors >/dev/null 2>&1 || true
+    echo "Deleting the bucket"
+    aws s3 rb "s3://$BUCKET" --force --only-show-errors >/dev/null 2>&1 || true
+
+    # Trust the bucket itself, not the exit code of the delete. A silent
+    # failure here used to be reported as "already gone".
+    if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
+      echo "  bucket still exists: aws s3 rb s3://$BUCKET" >&2
+      FAILED=1
+    else
+      echo "  bucket deleted"
+    fi
+  else
+    echo "  bucket already gone"
+  fi
 fi
 
 if [ "$WITH_ROLE" = "1" ]; then
@@ -69,9 +100,21 @@ if [ "$WITH_ROLE" = "1" ]; then
   aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name SESSendPolicy 2>/dev/null || true
   aws iam detach-role-policy --role-name "$ROLE_NAME" \
     --policy-arn "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole" 2>/dev/null || true
-  aws iam delete-role --role-name "$ROLE_NAME" 2>/dev/null && echo "  role deleted" || echo "  role already gone"
+  if aws iam delete-role --role-name "$ROLE_NAME" 2>/dev/null; then
+    echo "  role deleted"
+  elif aws iam get-role --role-name "$ROLE_NAME" >/dev/null 2>&1; then
+    echo "  role still exists, check its remaining policies" >&2
+    FAILED=1
+  else
+    echo "  role already gone"
+  fi
 fi
 
 rm -f "$ROOT/deployment-info.txt" "$ROOT/frontend/config.js" "$ROOT/function.zip"
+
+if [ "$FAILED" = "1" ]; then
+  echo "Cleanup finished with leftovers, see the messages above" >&2
+  exit 1
+fi
 
 echo "Cleanup complete"
