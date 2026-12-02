@@ -174,7 +174,7 @@ API_ENDPOINT="https://$API_ID.execute-api.$REGION.amazonaws.com/$STAGE/contact"
 if [ "$SKIP_SITE" != "1" ]; then
   say "Publishing the static page to S3"
 
-  if aws s3api head-bucket --bucket "$BUCKET_NAME" >/dev/null 2>&1; then
+  if aws s3api head-bucket --bucket "$BUCKET_NAME" --region "$REGION" >/dev/null 2>&1; then
     echo "  bucket exists: $BUCKET_NAME"
   else
     aws s3api create-bucket --bucket "$BUCKET_NAME" --region "$REGION" \
@@ -184,10 +184,10 @@ if [ "$SKIP_SITE" != "1" ]; then
 
   # The page is public by design; it holds no data. Public access stays blocked
   # for ACLs, and only the read policy below opens the bucket.
-  aws s3api put-public-access-block --bucket "$BUCKET_NAME" \
+  aws s3api put-public-access-block --bucket "$BUCKET_NAME" --region "$REGION" \
     --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false" >/dev/null
 
-  aws s3 website "s3://$BUCKET_NAME" --index-document index.html --error-document index.html
+  aws s3 website "s3://$BUCKET_NAME" --index-document index.html --error-document index.html --region "$REGION"
 
   POLICY=$(cat <<JSON
 {
@@ -203,7 +203,7 @@ if [ "$SKIP_SITE" != "1" ]; then
 JSON
 )
   echo "$POLICY" > "$ROOT/site-policy.json"
-  aws s3api put-bucket-policy --bucket "$BUCKET_NAME" --policy "file://$ROOT/site-policy.json"
+  aws s3api put-bucket-policy --bucket "$BUCKET_NAME" --region "$REGION" --policy "file://$ROOT/site-policy.json"
   rm -f "$ROOT/site-policy.json"
 
   cat > "$ROOT/frontend/config.js" <<CONFIG
@@ -212,9 +212,9 @@ window.CONTACT_FORM_CONFIG = {
 };
 CONFIG
 
-  aws s3 cp "$ROOT/frontend/contact.html" "s3://$BUCKET_NAME/index.html" \
+  aws s3 cp "$ROOT/frontend/contact.html" "s3://$BUCKET_NAME/index.html" --region "$REGION" \
     --content-type "text/html; charset=utf-8" --cache-control "no-cache" >/dev/null
-  aws s3 cp "$ROOT/frontend/config.js" "s3://$BUCKET_NAME/config.js" \
+  aws s3 cp "$ROOT/frontend/config.js" "s3://$BUCKET_NAME/config.js" --region "$REGION" \
     --content-type "application/javascript; charset=utf-8" --cache-control "no-cache" >/dev/null
   echo "  uploaded index.html and config.js"
   SITE_URL="http://$BUCKET_NAME.s3-website.$REGION.amazonaws.com"

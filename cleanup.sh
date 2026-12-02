@@ -76,16 +76,19 @@ else
 fi
 
 if [ -n "$BUCKET" ] && [ "$BUCKET" != "not published" ]; then
-  if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
+  if aws s3api head-bucket --bucket "$BUCKET" --region "$REGION" >/dev/null 2>&1; then
     echo "Emptying the bucket"
-    aws s3 rm "s3://$BUCKET" --recursive --only-show-errors >/dev/null 2>&1 || true
+    # Pass the region explicitly. The high level s3 commands otherwise use the
+    # profile default, and a bucket in another region fails to delete without
+    # saying so clearly.
+    aws s3 rm "s3://$BUCKET" --recursive --only-show-errors --region "$REGION" >/dev/null 2>&1 || true
     echo "Deleting the bucket"
-    aws s3 rb "s3://$BUCKET" --force --only-show-errors >/dev/null 2>&1 || true
+    aws s3 rb "s3://$BUCKET" --force --only-show-errors --region "$REGION" >/dev/null 2>&1 || true
 
     # Trust the bucket itself, not the exit code of the delete. A silent
     # failure here used to be reported as "already gone".
-    if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
-      echo "  bucket still exists: aws s3 rb s3://$BUCKET" >&2
+    if aws s3api head-bucket --bucket "$BUCKET" --region "$REGION" >/dev/null 2>&1; then
+      echo "  bucket still exists: aws s3 rb s3://$BUCKET --region $REGION" >&2
       FAILED=1
     else
       echo "  bucket deleted"
