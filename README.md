@@ -9,10 +9,12 @@ serverless contact form that emails a support inbox.
 
 ![The contact form as served from the site bucket](docs/screenshots/contact-form.png)
 
-> The screenshot is from the live deployment on 28 November 2026, at
-> <http://aws-serverless-contact-form-390866253808.s3-website.eu-west-2.amazonaws.com>.
-> That stack was torn down on 2 December 2026, so the address no longer serves
-> anything. This repository and the screenshot are what remain.
+The screenshot above is from the live deployment on 28 November 2026, which ran
+at `http://aws-serverless-contact-form-390866253808.s3-website.eu-west-2.amazonaws.com`
+until 2 December 2026, when the stack was torn down with `./cleanup.sh`. That
+address no longer serves anything, and the function, API, log group, bucket and
+SES identity are gone from the account. The screenshot is the record of it
+working.
 
 ## What it does
 
