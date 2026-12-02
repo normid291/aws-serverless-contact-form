@@ -264,7 +264,7 @@ The run this repository documents, all of it read back from the account:
 | Site | `aws-serverless-contact-form-390866253808`, static website hosting, public read on objects |
 | SES | Sandbox, one verified identity used as both sender and recipient |
 | Logs | Only `messageId` and `messageLength`, no names, addresses or message text |
-| Teardown | Not yet run |
+| Teardown | Run on 2 December 2026. API, function, log group, bucket and SES identity removed. IAM role kept for reuse. |
 
 Checks against the live endpoint:
 
@@ -280,3 +280,11 @@ One bug only showed up against real SES: the SDK returns `MessageId`, not
 `messageId`, so the first live send logged `messageId: undefined` and the
 response omitted it. The tests had a fake returning the wrong casing, so they
 passed. Fixed, redeployed and rechecked, and the fake now uses the real casing.
+
+Teardown found the same class of mistake twice. The script decided success from
+an exit code rather than from the account, so a failed bucket delete was
+reported as `already gone`, and the high level `s3` commands were using the
+profile default region instead of the bucket region. Both are fixed. Every step
+now reads the resource back after deleting it, exits nonzero when something
+survives, and every S3 call names its region. The teardown above was the first
+run that actually removed the bucket.
